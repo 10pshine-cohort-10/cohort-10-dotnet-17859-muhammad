@@ -1,3 +1,4 @@
+using Docket.Domain.Tasks;
 using Docket.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -9,6 +10,10 @@ public sealed class DocketDbContext(DbContextOptions<DocketDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+
+    public DbSet<TaskCategory> Categories => Set<TaskCategory>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -38,6 +43,50 @@ public sealed class DocketDbContext(DbContextOptions<DocketDbContext> options)
                 .WithMany()
                 .HasForeignKey(token => token.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TaskItem>(entity =>
+        {
+            entity.ToTable("TaskItems");
+            entity.HasKey(task => task.Id);
+            entity.Property(task => task.Title)
+                .HasMaxLength(200)
+                .IsRequired();
+            entity.Property(task => task.Description)
+                .HasMaxLength(4000);
+            entity.Property(task => task.RowVersion).IsRowVersion();
+            entity.HasQueryFilter(task => task.DeletedAtUtc == null);
+            entity.HasIndex(task => new { task.OwnerId, task.Status });
+            entity.HasIndex(task => new { task.OwnerId, task.DueDateUtc });
+            entity.HasIndex(task => task.CategoryId);
+            entity.HasIndex(task => task.AssigneeId);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(task => task.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(task => task.AssigneeId)
+                .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne<TaskCategory>()
+                .WithMany()
+                .HasForeignKey(task => task.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<TaskCategory>(entity =>
+        {
+            entity.ToTable("TaskCategories");
+            entity.HasKey(category => category.Id);
+            entity.Property(category => category.Name)
+                .HasMaxLength(60)
+                .IsRequired();
+            entity.HasIndex(category => new { category.OwnerId, category.Name })
+                .IsUnique();
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(category => category.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

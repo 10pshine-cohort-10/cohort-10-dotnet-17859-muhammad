@@ -25,20 +25,13 @@ public static class DependencyInjection
             .AddIdentityCore<ApplicationUser>(options =>
             {
                 options.User.RequireUniqueEmail = true;
-                options.Password.RequiredLength =
-                    configuration.GetValue("Identity:Password:RequiredLength", 8);
-                options.Password.RequireDigit =
-                    configuration.GetValue("Identity:Password:RequireDigit", true);
-                options.Password.RequireLowercase =
-                    configuration.GetValue("Identity:Password:RequireLowercase", true);
-                options.Password.RequireUppercase =
-                    configuration.GetValue("Identity:Password:RequireUppercase", true);
-                options.Password.RequireNonAlphanumeric =
-                    configuration.GetValue("Identity:Password:RequireNonAlphanumeric", true);
-                options.Lockout.MaxFailedAccessAttempts =
-                    configuration.GetValue("Identity:Lockout:MaxFailedAccessAttempts", 5);
-                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(
-                    configuration.GetValue("Identity:Lockout:Minutes", 15));
+                options.Password.RequiredLength = 8;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<DocketDbContext>();

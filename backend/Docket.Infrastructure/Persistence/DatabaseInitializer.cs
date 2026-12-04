@@ -11,14 +11,16 @@ namespace Docket.Infrastructure.Persistence;
 public static class DatabaseInitializer
 {
     /// <summary>
-    /// Applies migrations when asked, seeds the roles, and creates the first admin when no
-    /// admin exists. The bootstrap credentials are read once and can be removed afterwards.
+    /// Applies migrations when asked, seeds the roles, seeds Development convenience
+    /// accounts, and creates the first admin when no admin exists. The bootstrap
+    /// credentials are read once and can be removed afterwards.
     /// </summary>
     public static async Task InitializeDatabaseAsync(
         this IServiceProvider services,
         bool migrate,
-        IConfiguration configuration,
+        bool isDevelopment,
         bool isProduction,
+        IConfiguration configuration,
         ILogger logger,
         CancellationToken cancellationToken = default)
     {
@@ -31,6 +33,12 @@ public static class DatabaseInitializer
         }
 
         await EnsureRolesAsync(scope.ServiceProvider, cancellationToken);
+
+        if (isDevelopment)
+        {
+            await SeedDevelopmentAccountsAsync(scope.ServiceProvider, configuration, cancellationToken);
+        }
+
         await EnsureBootstrapAdminFromConfigurationAsync(
             scope.ServiceProvider,
             configuration,
@@ -50,10 +58,6 @@ public static class DatabaseInitializer
         string displayName,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(email);
-        ArgumentException.ThrowIfNullOrWhiteSpace(password);
-        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
-
         await using var scope = services.CreateAsyncScope();
         await CreateBootstrapAdminAsync(
             scope.ServiceProvider,
@@ -101,6 +105,62 @@ public static class DatabaseInitializer
 
         logger.LogInformation(
             "Bootstrap admin is ready. Remove the bootstrap credentials from the environment.");
+    }
+
+    private static async Task SeedDevelopmentAccountsAsync(
+        IServiceProvider services,
+        IConfiguration configuration,
+        CancellationToken cancellationToken)
+    {
+        var section = configuration.GetSection("DevAccounts");
+        if (!section.Exists())
+        {
+            return;
+        }
+
+        var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
+
+        foreach (var account in section.GetChildren())
+        {
+            var email = account["Email"];
+            var password = account["Password"];
+            var displayName = account["DisplayName"] ?? email ?? "Dev User";
+            var role = account["Role"] ?? Roles.User;
+
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                continue;
+            }
+
+            var user = await userManager.FindByEmailAsync(email);
+            if (user is null)
+            {
+                user = new ApplicationUser
+                {
+                    Id = Guid.NewGuid(),
+                    Email = email,
+                    UserName = email,
+                    DisplayName = displayName
+                };
+
+                var created = await userManager.CreateAsync(user, password);
+                if (!created.Succeeded)
+                {
+                    throw new InvalidOperationException(
+                        $"Could not create the dev account '{email}': {string.Join("; ", created.Errors.Select(error => error.Description))}");
+                }
+            }
+
+            if (!await userManager.IsInRoleAsync(user, role))
+            {
+                var assigned = await userManager.AddToRoleAsync(user, role);
+                if (!assigned.Succeeded)
+                {
+                    throw new InvalidOperationException(
+                        $"Could not assign the '{role}' role to the dev account '{email}': {string.Join("; ", assigned.Errors.Select(error => error.Description))}");
+                }
+            }
+        }
     }
 
     private static async Task CreateBootstrapAdminAsync(

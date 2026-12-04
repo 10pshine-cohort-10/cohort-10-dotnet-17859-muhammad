@@ -68,7 +68,10 @@ public sealed class AuthService(
 
     public async Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
-        var user = await userManager.FindByEmailAsync(request.Email.Trim());
+        var identifier = request.Email.Trim();
+        var user = await userManager.FindByEmailAsync(identifier)
+            ?? await userManager.FindByNameAsync(identifier);
+
         if (user is null)
         {
             return InvalidCredentials();

@@ -32,6 +32,7 @@ public static class DependencyInjection
                 options.Password.RequireNonAlphanumeric = true;
                 options.Lockout.MaxFailedAccessAttempts = 5;
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+                configuration.GetSection("Identity").Bind(options);
             })
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<DocketDbContext>();

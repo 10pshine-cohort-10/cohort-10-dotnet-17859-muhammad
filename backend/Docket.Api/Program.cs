@@ -112,8 +112,9 @@ if (app.Configuration.GetValue("Database:InitializeOnStartup", true))
 
     await app.Services.InitializeDatabaseAsync(
         migrateOnStartup,
-        app.Configuration,
+        app.Environment.IsDevelopment(),
         app.Environment.IsProduction(),
+        app.Configuration,
         app.Logger);
 }
 

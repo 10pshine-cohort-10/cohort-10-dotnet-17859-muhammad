@@ -48,7 +48,9 @@ public static class TaskTestSupport
 
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var payload = await login.Content.ReadFromJsonAsync<ApiTestClient.AuthPayload>();
-        return client.WithBearer(payload!.AccessToken);
+        payload.Should().NotBeNull();
+        payload!.User.Should().NotBeNull();
+        return client.WithBearer(payload.AccessToken);
     }
 
     public static async Task<AuthenticatedClient> NewUserClientAsync(this ApiFixture fixture)
@@ -64,7 +66,9 @@ public static class TaskTestSupport
         response.StatusCode.Should().Be(
             HttpStatusCode.Created,
             await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<TaskPayload>())!;
+        var payload = await response.Content.ReadFromJsonAsync<TaskPayload>();
+        payload.Should().NotBeNull();
+        return payload!;
     }
 
     public static async Task<TaskPayload> UpdateTaskAsync(
@@ -76,21 +80,27 @@ public static class TaskTestSupport
         response.StatusCode.Should().Be(
             HttpStatusCode.OK,
             await response.Content.ReadAsStringAsync());
-        return (await response.Content.ReadFromJsonAsync<TaskPayload>())!;
+        var payload = await response.Content.ReadFromJsonAsync<TaskPayload>();
+        payload.Should().NotBeNull();
+        return payload!;
     }
 
     public static async Task<PagedTasks> ListTasksAsync(this HttpClient client, string query)
     {
         var response = await client.GetAsync($"/api/v1/tasks{query}");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return (await response.Content.ReadFromJsonAsync<PagedTasks>())!;
+        var payload = await response.Content.ReadFromJsonAsync<PagedTasks>();
+        payload.Should().NotBeNull();
+        return payload!;
     }
 
     public static async Task<CategoryPayload> CreateCategoryAsync(this HttpClient client, string name)
     {
         var response = await client.PostAsJsonAsync("/api/v1/categories", new { name });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadFromJsonAsync<CategoryPayload>())!;
+        var payload = await response.Content.ReadFromJsonAsync<CategoryPayload>();
+        payload.Should().NotBeNull();
+        return payload!;
     }
 
     public static async Task<IReadOnlyList<CategoryPayload>> ListCategoriesAsync(this HttpClient client)
@@ -104,7 +114,9 @@ public static class TaskTestSupport
     {
         var response = await client.GetAsync("/api/v1/dashboard/summary");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        return (await response.Content.ReadFromJsonAsync<DashboardSummary>())!;
+        var summary = await response.Content.ReadFromJsonAsync<DashboardSummary>();
+        summary.Should().NotBeNull();
+        return summary!;
     }
 }
 

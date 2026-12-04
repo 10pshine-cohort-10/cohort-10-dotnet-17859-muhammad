@@ -67,7 +67,16 @@ public sealed class CategoryService(
         };
 
         database.Categories.Add(category);
-        await database.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Two concurrent creates can pass the check and race the unique index.
+            // The losing insert becomes a clean 409 instead of a server error.
+            return CategoryMutationResult.Duplicate();
+        }
 
         return CategoryMutationResult.Updated(new CategoryResponse(category.Id, name, 0));
     }
@@ -97,7 +106,14 @@ public sealed class CategoryService(
         }
 
         category.Name = name;
-        await database.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return CategoryMutationResult.Duplicate();
+        }
 
         var count = await database.Tasks.CountAsync(
             task => task.CategoryId == id,

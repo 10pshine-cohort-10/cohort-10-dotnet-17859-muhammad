@@ -47,6 +47,7 @@ public static class ApiTestClient
         var payload = await response.Content.ReadFromJsonAsync<AuthPayload>();
         payload.Should().NotBeNull();
         payload!.AccessToken.Should().NotBeNullOrWhiteSpace();
+        payload.User.Should().NotBeNull();
         payload.User.Roles.Should().Contain("User");
         return payload;
     }

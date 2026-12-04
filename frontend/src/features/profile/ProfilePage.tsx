@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
+import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { useAuth } from '../auth/useAuth'
 
@@ -17,13 +18,20 @@ export function ProfilePage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
+  const [signOutError, setSignOutError] = useState<string | null>(null)
 
   if (!user) return null
 
   async function handleSignOut() {
     setSigningOut(true)
-    await logout().catch(() => undefined)
-    navigate('/login', { replace: true })
+    setSignOutError(null)
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch {
+      setSigningOut(false)
+      setSignOutError('Sign-out failed. The session is still active, try again.')
+    }
   }
 
   return (
@@ -63,6 +71,11 @@ export function ProfilePage() {
         <p className="mt-1 max-w-[56ch] text-sm text-muted">
           Signing out ends this session on this device. Your tasks stay where they are.
         </p>
+        {signOutError ? (
+          <div className="mt-4">
+            <Alert>{signOutError}</Alert>
+          </div>
+        ) : null}
         <Button
           variant="secondary"
           className="mt-4"

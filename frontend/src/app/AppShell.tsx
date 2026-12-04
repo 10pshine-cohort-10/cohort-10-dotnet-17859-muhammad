@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Alert } from '../components/ui/Alert'
 import { Wordmark } from '../components/Wordmark'
 import { useAuth } from '../features/auth/useAuth'
 
@@ -60,10 +61,16 @@ function SidebarContent({
 }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const [signOutError, setSignOutError] = useState<string | null>(null)
 
   async function handleSignOut() {
-    await logout().catch(() => undefined)
-    navigate('/login', { replace: true })
+    setSignOutError(null)
+    try {
+      await logout()
+      navigate('/login', { replace: true })
+    } catch {
+      setSignOutError('Sign-out failed. The session is still active, try again.')
+    }
   }
 
   return (
@@ -88,6 +95,11 @@ function SidebarContent({
           <LogOut aria-hidden="true" className="size-4" strokeWidth={1.8} />
           Sign out
         </button>
+        {signOutError ? (
+          <div className="mt-2">
+            <Alert>Sign-out failed. The session is still active, try again.</Alert>
+          </div>
+        ) : null}
       </div>
     </>
   )

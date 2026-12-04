@@ -50,7 +50,9 @@ public sealed class CategoryEndpointTests
         var response = await client.PutAsJsonAsync($"/api/v1/categories/{created.Id}", new { name = "Renamed" });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await response.Content.ReadFromJsonAsync<CategoryPayload>())!.Name.Should().Be("Renamed");
+        var renamed = await response.Content.ReadFromJsonAsync<CategoryPayload>();
+        renamed.Should().NotBeNull();
+        renamed!.Name.Should().Be("Renamed");
     }
 
     [Fact]

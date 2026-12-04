@@ -21,7 +21,7 @@ export function DashboardPage() {
     day: 'numeric',
   }).format(new Date())
 
-  const firstName = user?.displayName.split(' ')[0] ?? 'there'
+  const firstName = (user?.displayName ?? 'there').split(' ')[0]
   const summary = useQuery({
     queryKey: ['dashboard', 'summary'],
     queryFn: dashboardApi.summary,

@@ -61,7 +61,19 @@ async function toApiError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, await readProblem(response))
 }
 
+let sessionGeneration = 0
+
+/**
+ * Invalidates in-flight session refreshes. Call this whenever the identity
+ * changes (login, register, logout) so a stale refresh response can never
+ * install or restore a token that no longer belongs to the current session.
+ */
+export function invalidateSession(): void {
+  sessionGeneration += 1
+}
+
 export async function refreshSession(): Promise<AuthResponse | null> {
+  const generation = sessionGeneration
   refreshInFlight ??= fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
     method: 'POST',
     credentials: 'include',
@@ -70,6 +82,7 @@ export async function refreshSession(): Promise<AuthResponse | null> {
     .then(async (response) => {
       if (response.status === 401 || response.status === 403) return null
       if (!response.ok) throw await toApiError(response)
+      if (generation !== sessionGeneration) return null
       return (await response.json()) as AuthResponse
     })
     .finally(() => {
@@ -106,11 +119,12 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { skipRefresh, ...request } = options
+  const requestGeneration = sessionGeneration
   let response = await send(path, request)
 
   if (response.status === 401 && !skipRefresh) {
     const refreshed = await refreshSession()
-    if (refreshed) {
+    if (refreshed && requestGeneration === sessionGeneration) {
       setAccessToken(refreshed.accessToken)
       response = await send(path, request)
     }

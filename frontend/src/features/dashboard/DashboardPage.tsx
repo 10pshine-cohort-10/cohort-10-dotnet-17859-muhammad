@@ -1,13 +1,15 @@
+import { useQuery } from '@tanstack/react-query'
 import { ListChecks } from 'lucide-react'
 import { Link } from 'react-router'
 import { PageHeader } from '../../components/PageHeader'
 import { buttonStyles } from '../../components/ui/button-styles'
+import { dashboardApi } from '../../lib/api'
 import { useAuth } from '../auth/useAuth'
 
-const counts = [
-  { label: 'To do', value: 0, tone: 'text-ink' },
-  { label: 'In progress', value: 0, tone: 'text-accent' },
-  { label: 'Done', value: 0, tone: 'text-success' },
+const statusLabels = [
+  { key: 'todo', label: 'To do', tone: 'text-ink' },
+  { key: 'inProgress', label: 'In progress', tone: 'text-accent' },
+  { key: 'done', label: 'Done', tone: 'text-success' },
 ] as const
 
 export function DashboardPage() {
@@ -19,6 +21,12 @@ export function DashboardPage() {
   }).format(new Date())
 
   const firstName = user?.displayName.split(' ')[0] ?? 'there'
+  const summary = useQuery({
+    queryKey: ['dashboard', 'summary'],
+    queryFn: dashboardApi.summary,
+  })
+
+  const counts = summary.data ?? { todo: 0, inProgress: 0, done: 0, total: 0 }
 
   return (
     <>
@@ -28,22 +36,34 @@ export function DashboardPage() {
       />
 
       <section aria-label="Task status" className="mt-8 grid border-y border-line sm:grid-cols-3">
-        {counts.map((count, index) => (
+        {statusLabels.map((entry, index) => (
           <div
-            key={count.label}
+            key={entry.key}
             className={
               index === 0
                 ? 'py-5 sm:px-6'
                 : 'border-t border-line py-5 sm:border-t-0 sm:border-l sm:px-6'
             }
           >
-            <p className={`text-[38px] leading-none font-semibold tracking-[-0.03em] tabular ${count.tone}`}>
-              {count.value}
+            <p
+              className={`text-[38px] leading-none font-semibold tracking-[-0.03em] tabular ${entry.tone}`}
+              data-testid={`count-${entry.key}`}
+            >
+              {counts[entry.key]}
             </p>
-            <p className="mt-2 text-sm text-muted">{count.label}</p>
+            <p className="mt-2 text-sm text-muted">{entry.label}</p>
           </div>
         ))}
       </section>
+
+      {summary.isError ? (
+        <div className="mt-6 border border-urgent/25 bg-urgent-soft px-3 py-2.5 text-sm text-urgent">
+          The counts could not load.{' '}
+          <button type="button" onClick={() => summary.refetch()} className="underline">
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <section className="mt-12" aria-labelledby="your-tasks">
         <div className="flex items-end justify-between gap-4 border-b border-line pb-3">

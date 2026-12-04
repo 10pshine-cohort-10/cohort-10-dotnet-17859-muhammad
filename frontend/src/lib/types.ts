@@ -31,3 +31,76 @@ export interface Credentials {
 export interface Registration extends Credentials {
   displayName: string
 }
+
+export type TaskStatus = 'Todo' | 'InProgress' | 'Done'
+
+export type TaskPriority = 'Low' | 'Medium' | 'High'
+
+export type TaskSortField = 'title' | 'priority' | 'dueDate' | 'status' | 'createdAt'
+
+export interface TaskCategory {
+  id: string
+  name: string
+  taskCount: number
+}
+
+export interface Task {
+  id: string
+  title: string
+  description: string | null
+  status: TaskStatus
+  priority: TaskPriority
+  categoryId: string | null
+  categoryName: string | null
+  assigneeId: string | null
+  assigneeEmail: string | null
+  assigneeName: string | null
+  dueDateUtc: string | null
+  completedAtUtc: string | null
+  createdAtUtc: string
+  updatedAtUtc: string
+  rowVersion: string
+}
+
+export interface PagedTasks {
+  items: Task[]
+  page: number
+  pageSize: number
+  totalCount: number
+}
+
+export interface TaskInput {
+  title: string
+  description: string | null
+  status: TaskStatus
+  priority: TaskPriority
+  categoryId: string | null
+  assigneeId: string | null
+  dueDateUtc: string | null
+  rowVersion?: string
+}
+
+export interface TaskListQuery {
+  status?: TaskStatus
+  priority?: TaskPriority
+  categoryId?: string
+  assigneeId?: string
+  search?: string
+  sortBy?: TaskSortField
+  sortDir?: 'asc' | 'desc'
+  page?: number
+  pageSize?: number
+}
+
+export interface DashboardSummary {
+  todo: number
+  inProgress: number
+  done: number
+  total: number
+}
+
+export interface AssignableUser {
+  id: string
+  email: string
+  displayName: string
+}

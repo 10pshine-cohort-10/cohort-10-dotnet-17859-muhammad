@@ -1,8 +1,15 @@
 import type {
+  AssignableUser,
   AuthResponse,
   Credentials,
+  DashboardSummary,
+  PagedTasks,
   ProblemDetails,
   Registration,
+  Task,
+  TaskCategory,
+  TaskInput,
+  TaskListQuery,
   UserProfile,
 } from './types'
 
@@ -138,4 +145,49 @@ export const authApi = {
   logout: () => apiRequest<void>('/api/v1/auth/logout', { method: 'POST', skipRefresh: true }),
 
   me: () => apiRequest<UserProfile>('/api/v1/auth/me'),
+}
+
+function toQueryString(query: Record<string, unknown>): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined || value === null || value === '') continue
+    params.set(key, String(value))
+  }
+  const encoded = params.toString()
+  return encoded ? `?${encoded}` : ''
+}
+
+export const tasksApi = {
+  list: (query: TaskListQuery = {}) =>
+    apiRequest<PagedTasks>(`/api/v1/tasks${toQueryString(query as Record<string, unknown>)}`),
+
+  get: (id: string) => apiRequest<Task>(`/api/v1/tasks/${id}`),
+
+  create: (input: Omit<TaskInput, 'rowVersion'>) =>
+    apiRequest<Task>('/api/v1/tasks', { method: 'POST', body: input }),
+
+  update: (id: string, input: TaskInput) =>
+    apiRequest<Task>(`/api/v1/tasks/${id}`, { method: 'PUT', body: input }),
+
+  delete: (id: string) => apiRequest<void>(`/api/v1/tasks/${id}`, { method: 'DELETE' }),
+}
+
+export const categoriesApi = {
+  list: () => apiRequest<TaskCategory[]>('/api/v1/categories'),
+
+  create: (name: string) =>
+    apiRequest<TaskCategory>('/api/v1/categories', { method: 'POST', body: { name } }),
+
+  rename: (id: string, name: string) =>
+    apiRequest<TaskCategory>(`/api/v1/categories/${id}`, { method: 'PUT', body: { name } }),
+
+  delete: (id: string) => apiRequest<void>(`/api/v1/categories/${id}`, { method: 'DELETE' }),
+}
+
+export const dashboardApi = {
+  summary: () => apiRequest<DashboardSummary>('/api/v1/dashboard/summary'),
+}
+
+export const usersApi = {
+  assignable: () => apiRequest<AssignableUser[]>('/api/v1/users/assignable'),
 }

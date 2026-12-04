@@ -8,7 +8,10 @@ import { AuthProvider } from '../features/auth/AuthProvider'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { CategoriesPage } from '../features/categories/CategoriesPage'
 import { ProfilePage } from '../features/profile/ProfilePage'
+import { TaskDetailPage } from '../features/tasks/TaskDetailPage'
+import { TaskFormPage } from '../features/tasks/TaskFormPage'
 import { TaskListPage } from '../features/tasks/TaskListPage'
 
 const queryClient = new QueryClient({
@@ -56,6 +59,10 @@ const router = createBrowserRouter([
         children: [
           { index: true, element: <DashboardPage /> },
           { path: 'tasks', element: <TaskListPage /> },
+          { path: 'tasks/new', element: <TaskFormPage /> },
+          { path: 'tasks/categories', element: <CategoriesPage /> },
+          { path: 'tasks/:id', element: <TaskDetailPage /> },
+          { path: 'tasks/:id/edit', element: <TaskFormPage /> },
           { path: 'profile', element: <ProfilePage /> },
         ],
       },

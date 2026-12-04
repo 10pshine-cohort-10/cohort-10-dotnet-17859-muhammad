@@ -78,7 +78,13 @@ public sealed class AuthController(
         var result = await authService.RefreshAsync(Request.Cookies[RefreshCookieName], cancellationToken);
         if (!result.Succeeded)
         {
-            DeleteRefreshCookie();
+            // A lost refresh race means another tab already rotated the cookie; deleting it
+            // here would end that session too. Keep the cookie so the winner stays signed in.
+            if (result.Error!.Code != "refresh_race_lost")
+            {
+                DeleteRefreshCookie();
+            }
+
             return ToErrorResult(result.Error!);
         }
 

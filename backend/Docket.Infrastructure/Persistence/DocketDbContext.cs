@@ -15,6 +15,8 @@ public sealed class DocketDbContext(DbContextOptions<DocketDbContext> options)
 
     public DbSet<TaskCategory> Categories => Set<TaskCategory>();
 
+    public DbSet<TaskComment> Comments => Set<TaskComment>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -86,6 +88,24 @@ public sealed class DocketDbContext(DbContextOptions<DocketDbContext> options)
             entity.HasOne<ApplicationUser>()
                 .WithMany()
                 .HasForeignKey(category => category.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<TaskComment>(entity =>
+        {
+            entity.ToTable("TaskComments");
+            entity.HasKey(comment => comment.Id);
+            entity.Property(comment => comment.Body)
+                .HasMaxLength(2000)
+                .IsRequired();
+            entity.HasIndex(comment => new { comment.TaskId, comment.CreatedAtUtc });
+            entity.HasOne(comment => comment.Task)
+                .WithMany()
+                .HasForeignKey(comment => comment.TaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(comment => comment.AuthorId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
     }

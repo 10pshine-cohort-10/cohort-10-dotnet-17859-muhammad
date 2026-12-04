@@ -1,18 +1,18 @@
+import { lazy, Suspense } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createBrowserRouter, Link, RouterProvider } from 'react-router'
 import { AppShell } from './AppShell'
+import { AuthLoading } from './AuthLoading'
+import { ErrorBoundary } from './ErrorBoundary'
 import { ProtectedRoute, PublicOnlyRoute } from './ProtectedRoute'
 import { Wordmark } from '../components/Wordmark'
 import { buttonStyles } from '../components/ui/button-styles'
 import { AuthProvider } from '../features/auth/AuthProvider'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
-import { DashboardPage } from '../features/dashboard/DashboardPage'
-import { CategoriesPage } from '../features/categories/CategoriesPage'
-import { ProfilePage } from '../features/profile/ProfilePage'
-import { TaskDetailPage } from '../features/tasks/TaskDetailPage'
-import { TaskFormPage } from '../features/tasks/TaskFormPage'
-import { TaskListPage } from '../features/tasks/TaskListPage'
+
+
+
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,6 +23,14 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+const DashboardPage = lazy(async () => ({ default: (await import('../features/dashboard/DashboardPage')).DashboardPage }))
+const CategoriesPage = lazy(async () => ({ default: (await import('../features/categories/CategoriesPage')).CategoriesPage }))
+const ProfilePage = lazy(async () => ({ default: (await import('../features/profile/ProfilePage')).ProfilePage }))
+const TaskDetailPage = lazy(async () => ({ default: (await import('../features/tasks/TaskDetailPage')).TaskDetailPage }))
+const TaskFormPage = lazy(async () => ({ default: (await import('../features/tasks/TaskFormPage')).TaskFormPage }))
+const TaskListPage = lazy(async () => ({ default: (await import('../features/tasks/TaskListPage')).TaskListPage }))
+const KanbanPage = lazy(async () => ({ default: (await import('../features/tasks/KanbanPage')).KanbanPage }))
 
 function NotFoundPage() {
   return (
@@ -63,6 +71,7 @@ const router = createBrowserRouter([
           { path: 'tasks/categories', element: <CategoriesPage /> },
           { path: 'tasks/:id', element: <TaskDetailPage /> },
           { path: 'tasks/:id/edit', element: <TaskFormPage /> },
+          { path: 'board', element: <KanbanPage /> },
           { path: 'profile', element: <ProfilePage /> },
         ],
       },
@@ -78,7 +87,11 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <RouterProvider router={router} />
+        <ErrorBoundary>
+          <Suspense fallback={<AuthLoading />}>
+            <RouterProvider router={router} />
+          </Suspense>
+        </ErrorBoundary>
       </AuthProvider>
     </QueryClientProvider>
   )

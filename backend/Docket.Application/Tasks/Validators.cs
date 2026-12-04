@@ -68,3 +68,14 @@ public sealed class UpsertCategoryRequestValidator : AbstractValidator<UpsertCat
             .MaximumLength(60);
     }
 }
+
+public sealed class AddTaskCommentRequestValidator : AbstractValidator<AddTaskCommentRequest>
+{
+    public AddTaskCommentRequestValidator()
+    {
+        RuleFor(x => x.Body)
+            .NotEmpty()
+            .MaximumLength(2000);
+    }
+}
+

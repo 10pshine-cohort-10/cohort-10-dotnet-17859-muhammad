@@ -24,6 +24,9 @@ public sealed class AuthService(
 
         return strategy.ExecuteAsync(async () =>
         {
+            // The scoped context survives retries, so drop stale tracked entities first.
+            database.ChangeTracker.Clear();
+
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
             var email = request.Email.Trim();
@@ -146,8 +149,14 @@ public sealed class AuthService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Another request claimed this token first. Its replacement is the only valid one.
-            return InvalidRefreshToken();
+            // Another request claimed this token first. Its replacement is the only valid
+            // one. The distinct code tells the controller to keep the caller's cookie: the
+            // winning request has already rotated it, and deleting it here would end that
+            // session too.
+            return AuthResult.Failure(
+                401,
+                "refresh_race_lost",
+                "The session was refreshed in another tab. Sign in again.");
         }
 
         return AuthResult.Success(
@@ -171,8 +180,14 @@ public sealed class AuthService(
             return false;
         }
 
-        stored.RevokedAtUtc ??= clock.GetUtcNow();
-        await database.SaveChangesAsync(cancellationToken);
+        // Signing out revokes every token in the family, so a rotated copy is dead too.
+        // ExecuteUpdate is atomic and cannot collide with the rowversion token.
+        await database.RefreshTokens
+            .Where(token => token.FamilyId == stored.FamilyId && token.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(token => token.RevokedAtUtc, clock.GetUtcNow()),
+                cancellationToken);
+
         return true;
     }
 

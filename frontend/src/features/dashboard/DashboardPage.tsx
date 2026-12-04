@@ -6,6 +6,7 @@ import { buttonStyles } from '../../components/ui/button-styles'
 import { dashboardApi } from '../../lib/api'
 import { useAuth } from '../auth/useAuth'
 
+
 const statusLabels = [
   { key: 'todo', label: 'To do', tone: 'text-ink' },
   { key: 'inProgress', label: 'In progress', tone: 'text-accent' },
@@ -102,6 +103,9 @@ export function DashboardPage() {
           <Link to="/tasks" className={buttonStyles('secondary')}>
             <ListChecks aria-hidden="true" className="size-4" strokeWidth={1.8} />
             Open tasks
+          </Link>
+          <Link to="/board" className={buttonStyles('ghost')}>
+            Board
           </Link>
         </div>
       </section>

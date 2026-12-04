@@ -1,5 +1,6 @@
 import { clsx } from 'clsx'
 import {
+  KanbanSquare,
   LayoutDashboard,
   ListTodo,
   LogOut,
@@ -72,6 +73,7 @@ function SidebarContent({
       <nav aria-label="Primary" className={clsx('grid gap-1', showWordmark ? 'mt-10' : 'mt-2')}>
         <NavItem to="/" label="Today" icon={LayoutDashboard} end onNavigate={onNavigate} />
         <NavItem to="/tasks" label="Tasks" icon={ListTodo} onNavigate={onNavigate} />
+        <NavItem to="/board" label="Board" icon={KanbanSquare} onNavigate={onNavigate} />
         <NavItem to="/profile" label="Profile" icon={UserRound} onNavigate={onNavigate} />
       </nav>
 

@@ -245,6 +245,174 @@ public sealed class TaskService(
         return true;
     }
 
+    public async Task<IReadOnlyList<TaskCommentResponse>?> GetCommentsAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        if (!await database.Tasks.AnyAsync(
+                item => item.Id == id && (IsAdmin || item.OwnerId == userId),
+                cancellationToken))
+        {
+            return null;
+        }
+
+        var comments = await database.Comments
+            .AsNoTracking()
+            .Where(comment => comment.TaskId == id)
+            .OrderBy(comment => comment.CreatedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        var authors = await LoadUsersAsync(
+            comments.Select(comment => comment.AuthorId),
+            cancellationToken);
+
+        return comments
+            .Select(comment => new TaskCommentResponse(
+                comment.Id,
+                comment.TaskId,
+                authors.GetValueOrDefault(comment.AuthorId)?.Email ?? string.Empty,
+                authors.GetValueOrDefault(comment.AuthorId)?.DisplayName,
+                comment.Body,
+                comment.CreatedAtUtc))
+            .ToList();
+    }
+
+    public async Task<TaskCommentResponse?> AddCommentAsync(
+        Guid id,
+        string body,
+        CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        var task = await database.Tasks.FirstOrDefaultAsync(
+            item => item.Id == id && (IsAdmin || item.OwnerId == userId),
+            cancellationToken);
+
+        if (task is null)
+        {
+            return null;
+        }
+
+        var comment = new TaskComment
+        {
+            Id = Guid.NewGuid(),
+            TaskId = id,
+            AuthorId = userId,
+            Body = body.Trim(),
+            CreatedAtUtc = clock.GetUtcNow()
+        };
+
+        database.Comments.Add(comment);
+        await database.SaveChangesAsync(cancellationToken);
+
+        var authors = await LoadUsersAsync([userId], cancellationToken);
+        var author = authors.GetValueOrDefault(userId);
+
+        return new TaskCommentResponse(
+            comment.Id,
+            comment.TaskId,
+            author?.Email ?? string.Empty,
+            author?.DisplayName,
+            comment.Body,
+            comment.CreatedAtUtc);
+    }
+
+    public async Task<TaskMutationResult> DuplicateAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+
+        var source = await database.Tasks.FirstOrDefaultAsync(
+            item => item.Id == id && (IsAdmin || item.OwnerId == userId),
+            cancellationToken);
+
+        if (source is null)
+        {
+            return TaskMutationResult.NotFound();
+        }
+
+        Guid? categoryId = source.CategoryId;
+        if (categoryId is Guid cid &&
+            !await database.Categories.AnyAsync(
+                category => category.Id == cid && category.OwnerId == userId,
+                cancellationToken))
+        {
+            categoryId = null;
+        }
+
+        Guid? assigneeId = source.AssigneeId;
+        if (assigneeId is Guid aid &&
+            (!IsAdmin && aid != userId ||
+             !await database.Users.AnyAsync(user => user.Id == aid, cancellationToken)))
+        {
+            assigneeId = null;
+        }
+
+        var now = clock.GetUtcNow();
+        var copy = new TaskItem
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = userId,
+            Title = $"{source.Title} (copy)",
+            Description = source.Description,
+            Status = TaskState.Todo,
+            Priority = source.Priority,
+            CategoryId = categoryId,
+            AssigneeId = assigneeId,
+            DueDateUtc = source.DueDateUtc,
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now
+        };
+
+        database.Tasks.Add(copy);
+        await database.SaveChangesAsync(cancellationToken);
+
+        return await ReloadAsync(copy.Id, cancellationToken);
+    }
+
+    public async Task<BulkTasksResult> BulkAsync(BulkTasksRequest request, CancellationToken cancellationToken)
+    {
+        var userId = RequireUserId();
+        var ids = request.Ids.Distinct().ToList();
+
+        if (ids.Count == 0 || !string.Equals(request.Action, "complete", StringComparison.OrdinalIgnoreCase) && !string.Equals(request.Action, "delete", StringComparison.OrdinalIgnoreCase))
+        {
+            return new BulkTasksResult(0, 0);
+        }
+
+        var now = clock.GetUtcNow();
+        var tasks = await database.Tasks
+            .Where(item => ids.Contains(item.Id) && (IsAdmin || item.OwnerId == userId))
+            .ToListAsync(cancellationToken);
+
+        var updated = 0;
+        var deleted = 0;
+
+        foreach (var task in tasks)
+        {
+            if (string.Equals(request.Action, "complete", StringComparison.OrdinalIgnoreCase))
+            {
+                if (task.Status != TaskState.Done)
+                {
+                    task.Status = TaskState.Done;
+                    task.CompletedAtUtc = now;
+                    task.UpdatedAtUtc = now;
+                    updated++;
+                }
+            }
+            else if (task.DeletedAtUtc is null)
+            {
+                task.DeletedAtUtc = now;
+                task.UpdatedAtUtc = now;
+                deleted++;
+            }
+        }
+
+        await database.SaveChangesAsync(cancellationToken);
+        return new BulkTasksResult(updated, deleted);
+    }
+
     private async Task<TaskMutationResult> ReloadAsync(Guid id, CancellationToken cancellationToken)
     {
         var task = await database.Tasks.AsNoTracking().FirstAsync(item => item.Id == id, cancellationToken);

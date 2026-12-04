@@ -12,7 +12,8 @@ namespace Docket.Api.Controllers;
 public sealed class TasksController(
     ITaskService taskService,
     IValidator<CreateTaskRequest> createValidator,
-    IValidator<UpdateTaskRequest> updateValidator) : ControllerBase
+    IValidator<UpdateTaskRequest> updateValidator,
+    IValidator<AddTaskCommentRequest> commentValidator) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType<PagedTasksResponse>(StatusCodes.Status200OK)]
@@ -93,6 +94,61 @@ public sealed class TasksController(
         => await taskService.DeleteAsync(id, cancellationToken)
             ? NoContent()
             : NotFoundProblem();
+
+    [HttpGet("{id:guid}/comments")]
+    [ProducesResponseType<IReadOnlyList<TaskCommentResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<TaskCommentResponse>>> Comments(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var comments = await taskService.GetCommentsAsync(id, cancellationToken);
+        return comments is null ? NotFoundProblem() : Ok(comments);
+    }
+
+    [HttpPost("{id:guid}/comments")]
+    [ProducesResponseType<TaskCommentResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TaskCommentResponse>> AddComment(
+        Guid id,
+        AddTaskCommentRequest request,
+        CancellationToken cancellationToken)
+    {
+        var validation = await commentValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(ToValidationProblem(validation));
+        }
+
+        var comment = await taskService.AddCommentAsync(id, request.Body, cancellationToken);
+        return comment is null ? NotFoundProblem() : CreatedAtAction(nameof(Comments), new { id }, comment);
+    }
+
+    [HttpPost("{id:guid}/duplicate")]
+    [ProducesResponseType<TaskResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<TaskResponse>> Duplicate(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var result = await taskService.DuplicateAsync(id, cancellationToken);
+        return result.Status switch
+        {
+            TaskMutationStatus.Updated => CreatedAtAction(
+                nameof(Get),
+                new { id = result.Task!.Id },
+                result.Task),
+            _ => NotFoundProblem()
+        };
+    }
+
+    [HttpPost("bulk")]
+    [ProducesResponseType<BulkTasksResult>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<BulkTasksResult>> Bulk(
+        BulkTasksRequest request,
+        CancellationToken cancellationToken)
+        => Ok(await taskService.BulkAsync(request, cancellationToken));
 
     private ObjectResult NotFoundProblem()
         => ToErrorResult(404, "not_found", "The task could not be found.");

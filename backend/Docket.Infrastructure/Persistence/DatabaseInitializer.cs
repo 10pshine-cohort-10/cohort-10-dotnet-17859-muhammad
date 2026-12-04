@@ -92,6 +92,23 @@ public static class DatabaseInitializer
             return;
         }
 
+        var existing = await userManager.FindByEmailAsync(email.Trim());
+        if (existing is not null && await userManager.HasPasswordAsync(existing))
+        {
+            // Never take over an account someone registered. The operator's secret would be
+            // ignored and the original password would stay valid.
+            if (isProduction)
+            {
+                throw new InvalidOperationException(
+                    "The bootstrap admin email is already registered. Choose a different email, "
+                    + "or promote the existing user from the admin area.");
+            }
+
+            logger.LogWarning(
+                "The bootstrap admin email is already registered; skipping admin bootstrap.");
+            return;
+        }
+
         await CreateBootstrapAdminAsync(
             services,
             email.Trim(),
@@ -122,6 +139,9 @@ public static class DatabaseInitializer
 
         await strategy.ExecuteAsync(async () =>
         {
+            // The scoped context survives retries, so drop stale tracked entities first.
+            database.ChangeTracker.Clear();
+
             await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
             var user = await userManager.FindByEmailAsync(email);

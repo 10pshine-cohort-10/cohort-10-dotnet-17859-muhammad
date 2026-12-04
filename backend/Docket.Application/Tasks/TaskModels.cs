@@ -1,3 +1,4 @@
+
 namespace Docket.Application.Tasks;
 
 public sealed record TaskResponse(
@@ -76,6 +77,20 @@ public sealed record TaskMutationResult(TaskMutationStatus Status, TaskResponse?
 
 public sealed record AssignableUser(Guid Id, string Email, string DisplayName);
 
+public sealed record TaskCommentResponse(
+    Guid Id,
+    Guid TaskId,
+    string AuthorEmail,
+    string? AuthorName,
+    string Body,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record AddTaskCommentRequest(string Body);
+
+public sealed record BulkTasksRequest(IReadOnlyList<Guid> Ids, string Action);
+
+public sealed record BulkTasksResult(int Updated, int Deleted);
+
 public interface ITaskService
 {
     Task<PagedTasksResponse> ListAsync(TaskQueryRequest query, CancellationToken cancellationToken);
@@ -87,4 +102,12 @@ public interface ITaskService
     Task<TaskMutationResult> UpdateAsync(Guid id, UpdateTaskRequest request, CancellationToken cancellationToken);
 
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken);
+
+    public Task<IReadOnlyList<TaskCommentResponse>?> GetCommentsAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<TaskCommentResponse?> AddCommentAsync(Guid id, string body, CancellationToken cancellationToken);
+
+    Task<TaskMutationResult> DuplicateAsync(Guid id, CancellationToken cancellationToken);
+
+    Task<BulkTasksResult> BulkAsync(BulkTasksRequest request, CancellationToken cancellationToken);
 }

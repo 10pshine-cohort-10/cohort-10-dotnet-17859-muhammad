@@ -1,10 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
 import { clsx } from 'clsx'
 import {
+  Bell,
   KanbanSquare,
   LayoutDashboard,
   ListTodo,
   LogOut,
   Menu,
+  ShieldCheck,
   UserRound,
   X,
   type LucideIcon,
@@ -14,6 +17,8 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Alert } from '../components/ui/Alert'
 import { Wordmark } from '../components/Wordmark'
 import { useAuth } from '../features/auth/useAuth'
+import { useRealtimeNotifications } from '../features/realtime/useRealtimeNotifications'
+import { notificationsApi } from '../lib/api'
 
 interface NavItemProps {
   to: string
@@ -21,9 +26,10 @@ interface NavItemProps {
   icon: LucideIcon
   end?: boolean
   onNavigate?: () => void
+  badge?: number
 }
 
-function NavItem({ to, label, icon: Icon, end, onNavigate }: NavItemProps) {
+function NavItem({ to, label, icon: Icon, end, onNavigate, badge }: NavItemProps) {
   return (
     <NavLink
       to={to}
@@ -42,10 +48,18 @@ function NavItem({ to, label, icon: Icon, end, onNavigate }: NavItemProps) {
         <>
           <Icon aria-hidden="true" className="size-4" strokeWidth={1.8} />
           <span>{label}</span>
-          <span
-            aria-hidden="true"
-            className={clsx('ml-auto size-1.5', isActive ? 'bg-accent' : 'bg-transparent')}
-          />
+          <span className="ml-auto flex items-center gap-2">
+            {badge && badge > 0 ? (
+              <span className="min-w-5 bg-accent px-1.5 py-0.5 text-center text-[11px] leading-none font-medium text-surface tabular">
+                {badge > 99 ? '99+' : badge}
+                <span className="sr-only"> unread</span>
+              </span>
+            ) : null}
+            <span
+              aria-hidden="true"
+              className={clsx('size-1.5', isActive ? 'bg-accent' : 'bg-transparent')}
+            />
+          </span>
         </>
       )}
     </NavLink>
@@ -62,6 +76,13 @@ function SidebarContent({
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [signOutError, setSignOutError] = useState<string | null>(null)
+  const isAdmin = user?.roles.includes('Admin') ?? false
+
+  const notifications = useQuery({
+    queryKey: ['notifications', 'summary'],
+    queryFn: notificationsApi.summary,
+    enabled: Boolean(user),
+  })
 
   async function handleSignOut() {
     setSignOutError(null)
@@ -81,7 +102,17 @@ function SidebarContent({
         <NavItem to="/" label="Today" icon={LayoutDashboard} end onNavigate={onNavigate} />
         <NavItem to="/tasks" label="Tasks" icon={ListTodo} onNavigate={onNavigate} />
         <NavItem to="/board" label="Board" icon={KanbanSquare} onNavigate={onNavigate} />
+        <NavItem
+          to="/notifications"
+          label="Notifications"
+          icon={Bell}
+          badge={notifications.data?.unread}
+          onNavigate={onNavigate}
+        />
         <NavItem to="/profile" label="Profile" icon={UserRound} onNavigate={onNavigate} />
+        {isAdmin ? (
+          <NavItem to="/admin" label="Admin" icon={ShieldCheck} onNavigate={onNavigate} />
+        ) : null}
       </nav>
 
       <div className="mt-auto border-t border-line pt-4">
@@ -109,6 +140,8 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
+
+  useRealtimeNotifications()
 
   useEffect(() => {
     const media = window.matchMedia?.('(min-width: 1024px)')

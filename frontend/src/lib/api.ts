@@ -1,11 +1,16 @@
 import type {
+  AdminAuditEntry,
+  AdminUser,
   AssignableUser,
   AuthResponse,
   Credentials,
   DashboardSummary,
+  NotificationInbox,
+  NotificationSummary,
   PagedTasks,
   ProblemDetails,
   Registration,
+  Role,
   Task,
   TaskCategory,
   TaskInput,
@@ -13,7 +18,7 @@ import type {
   UserProfile,
 } from './types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5003'
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5003'
 
 let accessToken: string | null = null
 let refreshInFlight: Promise<AuthResponse | null> | null = null
@@ -204,4 +209,29 @@ export const dashboardApi = {
 
 export const usersApi = {
   assignable: () => apiRequest<AssignableUser[]>('/api/v1/users/assignable'),
+}
+
+export const adminApi = {
+  users: () => apiRequest<AdminUser[]>('/api/v1/admin/users'),
+
+  setRole: (id: string, role: Role) =>
+    apiRequest<void>(`/api/v1/admin/users/${id}/role`, { method: 'PUT', body: { role } }),
+
+  setActive: (id: string, isActive: boolean) =>
+    apiRequest<void>(`/api/v1/admin/users/${id}/active`, { method: 'PUT', body: { isActive } }),
+
+  audit: (take = 50) => apiRequest<AdminAuditEntry[]>(`/api/v1/admin/audit?take=${take}`),
+}
+
+export const notificationsApi = {
+  list: (unreadOnly = false) =>
+    apiRequest<NotificationInbox>(`/api/v1/notifications?unreadOnly=${unreadOnly}`),
+
+  summary: () => apiRequest<NotificationSummary>('/api/v1/notifications/summary'),
+
+  markRead: (id: string) =>
+    apiRequest<void>(`/api/v1/notifications/${id}/read`, { method: 'POST' }),
+
+  markAllRead: () =>
+    apiRequest<{ marked: number }>('/api/v1/notifications/read-all', { method: 'POST' }),
 }

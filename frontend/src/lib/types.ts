@@ -104,3 +104,43 @@ export interface AssignableUser {
   email: string
   displayName: string
 }
+
+export interface AdminUser {
+  id: string
+  email: string
+  displayName: string
+  roles: Role[]
+  isActive: boolean
+  createdAtUtc: string
+}
+
+export interface AdminAuditEntry {
+  id: string
+  actorId: string
+  actorEmail: string
+  actorName: string
+  action: string
+  targetUserId: string
+  targetEmail: string
+  targetName: string
+  createdAtUtc: string
+}
+
+export interface AppNotification {
+  id: string
+  type: string
+  title: string
+  body: string | null
+  taskId: string | null
+  isRead: boolean
+  createdAtUtc: string
+}
+
+export interface NotificationInbox {
+  items: AppNotification[]
+  unread: number
+}
+
+export interface NotificationSummary {
+  unread: number
+}

@@ -4,7 +4,7 @@ import { createBrowserRouter, Link, RouterProvider } from 'react-router'
 import { AppShell } from './AppShell'
 import { AuthLoading } from './AuthLoading'
 import { ErrorBoundary } from './ErrorBoundary'
-import { ProtectedRoute, PublicOnlyRoute } from './ProtectedRoute'
+import { AdminRoute, ProtectedRoute, PublicOnlyRoute } from './ProtectedRoute'
 import { Wordmark } from '../components/Wordmark'
 import { buttonStyles } from '../components/ui/button-styles'
 import { AuthProvider } from '../features/auth/AuthProvider'
@@ -31,6 +31,8 @@ const TaskDetailPage = lazy(async () => ({ default: (await import('../features/t
 const TaskFormPage = lazy(async () => ({ default: (await import('../features/tasks/TaskFormPage')).TaskFormPage }))
 const TaskListPage = lazy(async () => ({ default: (await import('../features/tasks/TaskListPage')).TaskListPage }))
 const KanbanPage = lazy(async () => ({ default: (await import('../features/tasks/KanbanPage')).KanbanPage }))
+const NotificationsPage = lazy(async () => ({ default: (await import('../features/notifications/NotificationsPage')).NotificationsPage }))
+const AdminPage = lazy(async () => ({ default: (await import('../features/admin/AdminPage')).AdminPage }))
 
 function NotFoundPage() {
   return (
@@ -72,7 +74,12 @@ const router = createBrowserRouter([
           { path: 'tasks/:id', element: <TaskDetailPage /> },
           { path: 'tasks/:id/edit', element: <TaskFormPage /> },
           { path: 'board', element: <KanbanPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
           { path: 'profile', element: <ProfilePage /> },
+          {
+            element: <AdminRoute />,
+            children: [{ path: 'admin', element: <AdminPage /> }],
+          },
         ],
       },
     ],

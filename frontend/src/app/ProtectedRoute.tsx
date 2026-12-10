@@ -16,6 +16,15 @@ export function ProtectedRoute() {
   return <Outlet />
 }
 
+export function AdminRoute() {
+  const { user } = useAuth()
+
+  if (!user) return <Navigate to="/login" replace />
+  if (!user.roles.includes('Admin')) return <Navigate to="/" replace />
+
+  return <Outlet />
+}
+
 export function PublicOnlyRoute() {
   const { status } = useAuth()
 

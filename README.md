@@ -3,7 +3,7 @@
 A full-stack task manager: ASP.NET Core 10 API, React 19 SPA, EF Core on SQL Server,
 Serilog logging, and a test suite built with xUnit, Vitest, and Playwright.
 
-> Status: Week 1 complete (foundation, authentication, web shell).
+> Status: Week 4 complete (admin area, user management, realtime notifications).
 
 ## Stack
 
@@ -12,6 +12,7 @@ Serilog logging, and a test suite built with xUnit, Vitest, and Playwright.
 | API | ASP.NET Core 10, controllers, OpenAPI + Scalar |
 | Data | EF Core 10, SQL Server 2022 |
 | Auth | ASP.NET Core Identity, JWT + refresh tokens |
+| Realtime | SignalR hub with per-user groups |
 | Logging | Serilog → console + Seq |
 | Backend tests | xUnit, FluentAssertions, NSubstitute, Testcontainers, Respawn |
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, TanStack Query |
@@ -104,6 +105,22 @@ Exactly two roles: `Admin` and `User`.
 - `User` sees and manages only their own tasks.
 - `Admin` sees and manages every task and every user.
 
+Admins manage accounts from `/admin`: promote or demote between `Admin` and `User`,
+deactivate or reactivate, and review the audit log. The API blocks an admin from changing
+their own role or active state and refuses to remove the last active admin. Deactivating an
+account revokes its refresh tokens immediately; an access token that is already issued stops
+working within 15 minutes.
+
+| Method | Route | Notes |
+| --- | --- | --- |
+| `GET` | `/api/v1/admin/users` | Every account with roles and active state |
+| `PUT` | `/api/v1/admin/users/{id}/role` | Body `{ "role": "Admin" }` or `{ "role": "User" }` |
+| `PUT` | `/api/v1/admin/users/{id}/active` | Body `{ "isActive": false }` |
+| `GET` | `/api/v1/admin/audit?take=50` | Most recent privileged changes |
+
+Inactive accounts receive `403 account_inactive` on sign-in and cannot rotate a refresh
+token. Assignment lists only include active accounts.
+
 ## Authentication
 
 | Method | Route | Notes |
@@ -113,7 +130,27 @@ Exactly two roles: `Admin` and `User`.
 | `POST` | `/api/v1/auth/refresh` | Rotates the refresh token; reuse revokes the family |
 | `POST` | `/api/v1/auth/logout` | Revokes the refresh token and clears the cookie |
 | `GET` | `/api/v1/auth/me` | Requires `Authorization: Bearer <access token>` |
-| `GET` | `/api/v1/admin/ping` | Requires the `Admin` role |
+
+## Notifications and realtime
+
+Assigning a task creates an in-app notification for the assignee. The sidebar shows an unread
+count, and `/notifications` lists the inbox with single and bulk mark-read actions.
+
+| Method | Route | Notes |
+| --- | --- | --- |
+| `GET` | `/api/v1/notifications` | Includes the unread count; `unreadOnly=true` filters |
+| `GET` | `/api/v1/notifications/summary` | Unread count only, for the nav badge |
+| `POST` | `/api/v1/notifications/{id}/read` | Marks one notification read |
+| `POST` | `/api/v1/notifications/read-all` | Marks every unread notification read |
+
+The API hosts a SignalR hub at `/hubs/notifications`. Every connection joins a group for
+its user, so events never cross accounts. Browsers cannot set an `Authorization` header on a
+WebSocket handshake, so the client sends the access token in the `access_token` query string
+and the JWT handler accepts it for that path only. Events are `task.created`,
+`task.updated`, `task.deleted`, and `notification.created`; the SPA invalidates the affected
+queries and refetches through the normal API. If the socket cannot connect, the app keeps
+working through regular requests and retries the connection. The hub assumes a single API
+instance; add a SignalR backplane before scaling the API out.
 
 Access tokens live 15 minutes and are signed with HS256. Refresh tokens live 7 days, are
 stored as SHA-256 hashes, and travel in an `HttpOnly`, `SameSite=Lax` cookie scoped to

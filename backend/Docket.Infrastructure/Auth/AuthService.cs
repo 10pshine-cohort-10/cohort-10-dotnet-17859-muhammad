@@ -88,6 +88,11 @@ public sealed class AuthService(
             return InvalidCredentials();
         }
 
+        if (!user.IsActive)
+        {
+            return AccountInactive();
+        }
+
         await userManager.ResetAccessFailedCountAsync(user);
 
         var roles = await userManager.GetRolesAsync(user);
@@ -133,6 +138,12 @@ public sealed class AuthService(
         if (now >= stored.ExpiresAtUtc)
         {
             return InvalidRefreshToken();
+        }
+
+        if (!stored.User.IsActive)
+        {
+            await RevokeFamilyAsync(stored.FamilyId, now, cancellationToken);
+            return AccountInactive();
         }
 
         stored.RevokedAtUtc = now;
@@ -259,6 +270,12 @@ public sealed class AuthService(
 
     private static AuthResult InvalidRefreshToken()
         => AuthResult.Failure(401, "invalid_refresh_token", "The refresh token is invalid or expired.");
+
+    private static AuthResult AccountInactive()
+        => AuthResult.Failure(
+            403,
+            "account_inactive",
+            "This account has been deactivated. Contact an administrator.");
 
     private static string Hash(string token)
         => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

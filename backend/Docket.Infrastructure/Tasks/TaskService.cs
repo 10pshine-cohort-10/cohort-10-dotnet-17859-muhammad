@@ -1,4 +1,5 @@
 using Docket.Application.Common;
+using Docket.Application.Notifications;
 using Docket.Application.Tasks;
 using Docket.Domain.Tasks;
 using Docket.Infrastructure.Identity;
@@ -10,6 +11,8 @@ namespace Docket.Infrastructure.Tasks;
 public sealed class TaskService(
     DocketDbContext database,
     ICurrentUserService currentUser,
+    IRealtimeNotifier realtime,
+    INotificationPublisher notifications,
     TimeProvider clock) : ITaskService
 {
     private bool IsAdmin => currentUser.IsAdmin;
@@ -152,6 +155,23 @@ public sealed class TaskService(
         database.Tasks.Add(task);
         await database.SaveChangesAsync(cancellationToken);
 
+        if (task.AssigneeId is Guid assignedUserId && assignedUserId != userId)
+        {
+            await notifications.PublishTaskAssignedAsync(
+                assignedUserId,
+                task.Id,
+                task.Title,
+                await GetDisplayNameAsync(userId, cancellationToken),
+                cancellationToken);
+        }
+
+        await PublishTaskEventAsync(
+            task.OwnerId,
+            task.AssigneeId,
+            task.Id,
+            RealtimeEvents.TaskCreated,
+            cancellationToken);
+
         return await ReloadAsync(task.Id, cancellationToken);
     }
 
@@ -193,6 +213,7 @@ public sealed class TaskService(
             return TaskMutationResult.Invalid("invalid_row_version");
         }
 
+        var previousAssigneeId = task.AssigneeId;
         var state = ParseState(request.Status);
         task.Title = request.Title.Trim();
         task.Description = request.Description;
@@ -223,6 +244,25 @@ public sealed class TaskService(
             return TaskMutationResult.Conflict();
         }
 
+        if (task.AssigneeId is Guid assignedUserId &&
+            assignedUserId != previousAssigneeId &&
+            assignedUserId != task.OwnerId)
+        {
+            await notifications.PublishTaskAssignedAsync(
+                assignedUserId,
+                task.Id,
+                task.Title,
+                await GetDisplayNameAsync(userId, cancellationToken),
+                cancellationToken);
+        }
+
+        await PublishTaskEventAsync(
+            task.OwnerId,
+            task.AssigneeId,
+            task.Id,
+            RealtimeEvents.TaskUpdated,
+            cancellationToken);
+
         return await ReloadAsync(task.Id, cancellationToken);
     }
 
@@ -242,6 +282,14 @@ public sealed class TaskService(
         task.DeletedAtUtc = clock.GetUtcNow();
         task.UpdatedAtUtc = clock.GetUtcNow();
         await database.SaveChangesAsync(cancellationToken);
+
+        await PublishTaskEventAsync(
+            task.OwnerId,
+            task.AssigneeId,
+            task.Id,
+            RealtimeEvents.TaskDeleted,
+            cancellationToken);
+
         return true;
     }
 
@@ -307,6 +355,13 @@ public sealed class TaskService(
         database.Comments.Add(comment);
         await database.SaveChangesAsync(cancellationToken);
 
+        await PublishTaskEventAsync(
+            task.OwnerId,
+            task.AssigneeId,
+            task.Id,
+            RealtimeEvents.TaskUpdated,
+            cancellationToken);
+
         var authors = await LoadUsersAsync([userId], cancellationToken);
         var author = authors.GetValueOrDefault(userId);
 
@@ -368,6 +423,13 @@ public sealed class TaskService(
         database.Tasks.Add(copy);
         await database.SaveChangesAsync(cancellationToken);
 
+        await PublishTaskEventAsync(
+            copy.OwnerId,
+            copy.AssigneeId,
+            copy.Id,
+            RealtimeEvents.TaskCreated,
+            cancellationToken);
+
         return await ReloadAsync(copy.Id, cancellationToken);
     }
 
@@ -410,8 +472,46 @@ public sealed class TaskService(
         }
 
         await database.SaveChangesAsync(cancellationToken);
+
+        var eventName = string.Equals(request.Action, "delete", StringComparison.OrdinalIgnoreCase)
+            ? RealtimeEvents.TaskDeleted
+            : RealtimeEvents.TaskUpdated;
+
+        foreach (var task in tasks)
+        {
+            await PublishTaskEventAsync(
+                task.OwnerId,
+                task.AssigneeId,
+                task.Id,
+                eventName,
+                cancellationToken);
+        }
+
         return new BulkTasksResult(updated, deleted);
     }
+
+    private async Task PublishTaskEventAsync(
+        Guid ownerId,
+        Guid? assigneeId,
+        Guid taskId,
+        string eventName,
+        CancellationToken cancellationToken)
+    {
+        var payload = new { taskId };
+
+        await realtime.NotifyUserAsync(ownerId, eventName, payload, cancellationToken);
+
+        if (assigneeId is Guid assignee && assignee != ownerId)
+        {
+            await realtime.NotifyUserAsync(assignee, eventName, payload, cancellationToken);
+        }
+    }
+
+    private async Task<string> GetDisplayNameAsync(Guid userId, CancellationToken cancellationToken)
+        => await database.Users
+            .Where(user => user.Id == userId)
+            .Select(user => user.DisplayName)
+            .FirstOrDefaultAsync(cancellationToken) ?? "A teammate";
 
     private async Task<TaskMutationResult> ReloadAsync(Guid id, CancellationToken cancellationToken)
     {

@@ -3,12 +3,17 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using Docket.Api.Errors;
+using Docket.Api.Realtime;
 using Docket.Api.Services;
+using Docket.Application.Admin;
 using Docket.Application.Auth;
 using Docket.Application.Common;
+using Docket.Application.Notifications;
 using Docket.Application.Tasks;
 using Docket.Infrastructure;
+using Docket.Infrastructure.Admin;
 using Docket.Infrastructure.Auth;
+using Docket.Infrastructure.Notifications;
 using Docket.Infrastructure.Persistence;
 using Docket.Infrastructure.Tasks;
 using FluentValidation;
@@ -35,6 +40,12 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<INotificationPublisher, NotificationPublisher>();
+builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
+
+builder.Services.AddSignalR();
 
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
@@ -76,6 +87,22 @@ builder.Services
             RoleClaimType = ClaimTypes.Role,
             NameClaimType = JwtRegisteredClaimNames.Sub
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                // Browsers cannot set an Authorization header on a WebSocket handshake,
+                // so the SignalR client sends the access token in the query string.
+                var accessToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(accessToken) &&
+                    context.HttpContext.Request.Path.StartsWithSegments("/hubs/notifications"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
 builder.Services
@@ -103,6 +130,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationsHub>("/hubs/notifications");
 app.MapHealthChecks("/health");
 
 if (app.Configuration.GetValue("Database:InitializeOnStartup", true))

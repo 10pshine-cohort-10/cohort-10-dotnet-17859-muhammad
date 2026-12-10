@@ -16,6 +16,7 @@ public sealed class UsersController(DocketDbContext database) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<AssignableUser>>> Assignable(
         CancellationToken cancellationToken)
         => Ok(await database.Users
+            .Where(user => user.IsActive)
             .OrderBy(user => user.Email)
             .Select(user => new AssignableUser(user.Id, user.Email!, user.DisplayName))
             .ToListAsync(cancellationToken));

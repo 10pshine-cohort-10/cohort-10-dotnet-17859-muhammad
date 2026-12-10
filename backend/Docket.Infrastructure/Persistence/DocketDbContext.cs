@@ -1,3 +1,5 @@
+using Docket.Domain.Admin;
+using Docket.Domain.Notifications;
 using Docket.Domain.Tasks;
 using Docket.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -17,6 +19,10 @@ public sealed class DocketDbContext(DbContextOptions<DocketDbContext> options)
 
     public DbSet<TaskComment> Comments => Set<TaskComment>();
 
+    public DbSet<Notification> Notifications => Set<Notification>();
+
+    public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -26,6 +32,46 @@ public sealed class DocketDbContext(DbContextOptions<DocketDbContext> options)
             entity.Property(user => user.DisplayName)
                 .HasMaxLength(100)
                 .IsRequired();
+            entity.Property(user => user.IsActive)
+                .HasDefaultValue(true);
+        });
+
+        builder.Entity<Notification>(entity =>
+        {
+            entity.ToTable("Notifications");
+            entity.HasKey(notification => notification.Id);
+            entity.Property(notification => notification.Type)
+                .HasMaxLength(50)
+                .IsRequired();
+            entity.Property(notification => notification.Title)
+                .HasMaxLength(200)
+                .IsRequired();
+            entity.Property(notification => notification.Body)
+                .HasMaxLength(2000);
+            entity.HasIndex(notification => new { notification.UserId, notification.IsRead });
+            entity.HasIndex(notification => new { notification.UserId, notification.CreatedAtUtc });
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(notification => notification.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<AdminAuditEntry>(entity =>
+        {
+            entity.ToTable("AdminAuditEntries");
+            entity.HasKey(entry => entry.Id);
+            entity.Property(entry => entry.Action)
+                .HasMaxLength(50)
+                .IsRequired();
+            entity.HasIndex(entry => entry.CreatedAtUtc);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(entry => entry.ActorId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<ApplicationUser>()
+                .WithMany()
+                .HasForeignKey(entry => entry.TargetUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<RefreshToken>(entity =>

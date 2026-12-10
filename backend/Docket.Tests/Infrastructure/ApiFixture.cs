@@ -58,3 +58,13 @@ public sealed class ApiCollection : ICollectionFixture<ApiFixture>
 {
     public const string Name = "api";
 }
+
+/// <summary>
+/// Bootstrap changes the global admin set, so it gets a database of its own instead of
+/// competing with tests that create admins through the admin area.
+/// </summary>
+[CollectionDefinition(Name)]
+public sealed class BootstrapCollection : ICollectionFixture<ApiFixture>
+{
+    public const string Name = "bootstrap";
+}

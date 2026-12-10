@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Docket.Tests.Auth;
 
-[Collection(ApiCollection.Name)]
+[Collection(BootstrapCollection.Name)]
 [Trait("Category", "Integration")]
 public sealed class BootstrapAdminTests
 {
